@@ -1,0 +1,18 @@
+# Save in the repo as .devin/blueprint.yaml
+initialize: |
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+  export PATH="$HOME/.local/bin:$PATH"
+  uv python install 3.12
+
+# The check lets the first build pass before Task 1 creates pyproject.toml.
+maintenance: |
+  export PATH="$HOME/.local/bin:$PATH"
+  if [ -f pyproject.toml ]; then uv sync; fi
+
+knowledge:
+  - name: start-here
+    contents: Read SPEC.md and AGENTS.md before any task. If uv is not found, add $HOME/.local/bin to PATH.
+  - name: lint
+    contents: uv run ruff check . && uv run ruff format --check .
+  - name: test
+    contents: uv run pytest
