@@ -25,6 +25,8 @@ PBP_COLUMNS: tuple[str, ...] = (
     "yardline_100",
     "home_timeouts_remaining",
     "away_timeouts_remaining",
+    "timeout",
+    "timeout_team",
     "posteam_score",
     "defteam_score",
     # Labels and benchmarks: never features.

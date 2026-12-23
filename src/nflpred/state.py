@@ -53,12 +53,17 @@ def state_frame(pbp: pl.DataFrame, schedules: pl.DataFrame) -> pl.DataFrame:
 
     Rows are regulation plays (qtr <= 4) with posteam, down, and game_seconds_remaining.
     Scores are pre-play (`posteam_score` / `defteam_score`), never `total_*_score`.
+    Timeout counts on a play that charges a timeout (e.g. a lost challenge) are post-play,
+    so that timeout is added back.
     Each output row depends only on its own play-by-play row and pregame schedule data.
     """
     validate_columns(pbp, PBP_COLUMNS, "play-by-play")
     validate_columns(schedules, SCHEDULE_COLUMNS, "schedules")
     pregame = schedules.select(SCHEDULE_COLUMNS)
     home_has_ball = pl.col("posteam") == pl.col("home_team")
+    charged = pl.col("timeout").fill_null(0) == 1
+    home_charged = (charged & (pl.col("timeout_team") == pl.col("home_team"))).fill_null(False)
+    away_charged = (charged & (pl.col("timeout_team") == pl.col("away_team"))).fill_null(False)
     return (
         pbp.filter(
             (pl.col("qtr") <= 4)
@@ -79,8 +84,12 @@ def state_frame(pbp: pl.DataFrame, schedules: pl.DataFrame) -> pl.DataFrame:
             "down",
             "ydstogo",
             "yardline_100",
-            "home_timeouts_remaining",
-            "away_timeouts_remaining",
+            (pl.col("home_timeouts_remaining") + home_charged.cast(pl.Int64)).alias(
+                "pre_home_timeouts"
+            ),
+            (pl.col("away_timeouts_remaining") + away_charged.cast(pl.Int64)).alias(
+                "pre_away_timeouts"
+            ),
             pl.when(home_has_ball)
             .then(pl.col("posteam_score"))
             .otherwise(pl.col("defteam_score"))
@@ -106,8 +115,8 @@ def state_frame(pbp: pl.DataFrame, schedules: pl.DataFrame) -> pl.DataFrame:
             pl.col("down").cast(pl.Int64),
             pl.col("ydstogo").cast(pl.Int64),
             pl.col("yardline_100").cast(pl.Int64),
-            pl.col("home_timeouts_remaining").cast(pl.Int64).alias("home_timeouts"),
-            pl.col("away_timeouts_remaining").cast(pl.Int64).alias("away_timeouts"),
+            pl.col("pre_home_timeouts").cast(pl.Int64).alias("home_timeouts"),
+            pl.col("pre_away_timeouts").cast(pl.Int64).alias("away_timeouts"),
             pl.col("spread_line").cast(pl.Float64),
             pl.col("total_line").cast(pl.Float64),
             (pl.col("location") == "Neutral").alias("neutral_site"),

@@ -6,13 +6,14 @@ from nflpred.state import game_states
 
 GAME = "2024_01_BAL_KC"  # BAL at KC
 OT_GAME = "2024_17_DEN_CIN"
+CHALLENGE_GAME = "2024_02_CHI_HOU"
 
 
 def test_rows_are_regulation_snaps_only(pbp, schedules):
     states = game_states(pbp, schedules)
     assert states
     assert all(s.quarter <= 4 for s in states)
-    assert {s.game_id for s in states} == {GAME, OT_GAME}
+    assert {s.game_id for s in states} == {GAME, OT_GAME, CHALLENGE_GAME}
     assert pbp.filter(pl.col("qtr") == 5).height > 0
 
 
@@ -98,3 +99,34 @@ def test_pregame_fields_come_from_schedule(pbp, schedules):
 def test_missing_column_fails_clearly(pbp, schedules):
     with pytest.raises(MissingColumnsError, match="posteam_score"):
         game_states(pbp.drop("posteam_score"), schedules)
+
+
+def test_timeouts_are_pre_play(pbp, schedules):
+    # Each snap's timeouts equal the previous row's (post-play) counts, except at the 2nd-half reset.
+    ordered = pbp.with_row_index("row").with_columns(
+        prev_home=pl.col("home_timeouts_remaining").shift(1).over("game_id"),
+        prev_away=pl.col("away_timeouts_remaining").shift(1).over("game_id"),
+        prev_qtr=pl.col("qtr").shift(1).over("game_id"),
+    )
+    prev = {
+        (r["game_id"], int(r["play_id"])): r
+        for r in ordered.filter(~((pl.col("qtr") == 3) & (pl.col("prev_qtr") == 2))).iter_rows(
+            named=True
+        )
+    }
+    states = game_states(pbp, schedules)
+    checked = [
+        s
+        for s in states
+        if (s.game_id, s.play_id) in prev and prev[(s.game_id, s.play_id)]["prev_home"] is not None
+    ]
+    assert len(checked) > 100
+    for s in checked:
+        r = prev[(s.game_id, s.play_id)]
+        assert (s.home_timeouts, s.away_timeouts) == (r["prev_home"], r["prev_away"])
+    charged = pbp.filter(
+        (pl.col("game_id") == CHALLENGE_GAME)
+        & (pl.col("timeout") == 1)
+        & pl.col("down").is_not_null()
+    )
+    assert charged.height > 0

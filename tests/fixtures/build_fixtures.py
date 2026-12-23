@@ -10,7 +10,8 @@ import polars as pl
 
 from nflpred import data
 
-GAMES = ["2024_01_BAL_KC", "2024_17_DEN_CIN"]  # regulation game; overtime game
+# regulation game; overtime game; game with timeouts charged on snaps (lost challenges)
+GAMES = ["2024_01_BAL_KC", "2024_17_DEN_CIN", "2024_02_CHI_HOU"]
 OUT = Path(__file__).parent
 
 # total_*_score are post-play scores, kept only so tests can prove they are ignored.

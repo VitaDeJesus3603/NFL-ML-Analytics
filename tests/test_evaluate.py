@@ -28,7 +28,7 @@ def test_games_weighted_equally():
 
 def test_evaluate_fixture(pbp, schedules):
     m = evaluate(pbp, schedules, predict)
-    assert m.games == 2
+    assert m.games == 3
     assert (
         m.rows
         == pbp.filter(
