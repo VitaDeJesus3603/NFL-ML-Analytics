@@ -78,7 +78,7 @@ def download(seasons: Iterable[int], data_dir: Path = DATA_DIR) -> list[Path]:
     """Download play-by-play for each season plus all schedules, cached as Parquet."""
     import nflreadpy as nfl
 
-    nfl.config.update_config(timeout=NETWORK_TIMEOUT_SECONDS)
+    nfl.config.update_config(timeout=NETWORK_TIMEOUT_SECONDS, cache_mode="off")
     data_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
     try:
