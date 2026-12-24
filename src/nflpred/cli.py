@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from functools import partial
 from pathlib import Path
 from typing import Annotated
@@ -154,6 +156,36 @@ def replay(
     except (FileNotFoundError, ValueError, LightGBMError) as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from exc
+
+
+@app.command(name="app")
+def dashboard(
+    data_dir: DataDir = data.DATA_DIR,
+    model_dir: Annotated[Path, typer.Option(help="Saved v1 model.")] = model_lib.MODEL_DIR,
+    port: Annotated[int, typer.Option(min=1, max=65535, help="Local dashboard port.")] = 8501,
+    headless: Annotated[bool, typer.Option(help="Do not open a browser automatically.")] = False,
+) -> None:
+    """Launch the local Streamlit replay dashboard."""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "streamlit",
+            "run",
+            str(Path(__file__).with_name("app.py")),
+            "--server.address=localhost",
+            f"--server.port={port}",
+            f"--server.headless={str(headless).lower()}",
+            "--",
+            "--data-dir",
+            str(data_dir),
+            "--model-dir",
+            str(model_dir),
+        ],
+        check=False,
+    )
+    if result.returncode:
+        raise typer.Exit(result.returncode)
 
 
 def main() -> None:
