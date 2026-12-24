@@ -1,0 +1,1 @@
+"""Sources of GameState updates."""
