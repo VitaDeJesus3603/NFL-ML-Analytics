@@ -418,6 +418,9 @@ def report_frame(eval_df: pl.DataFrame, pbp: pl.DataFrame) -> pl.DataFrame:
 def render(df: pl.DataFrame, season: int, meta: dict, importance: dict) -> str:
     stats = summary(df)
     disagree = (df["score_disagrees"].cast(pl.Float64) * df["w"]).sum() / df["w"].sum()
+    shown_tie = (df["pred_home"] + 0.5).floor() == (df["pred_away"] + 0.5).floor()
+    n_tie = int((df["score_disagrees"] & shown_tie).sum())
+    n_flip = int(df["score_disagrees"].sum()) - n_tie
     toss = ((df["winner"] == "Toss-up").cast(pl.Float64) * df["w"]).sum() / df["w"].sum()
     missed = [m for m, t in TARGETS.items() if not t[1](stats[m]["v1"][0])]
     verdict = (
@@ -485,10 +488,11 @@ Share of total split gain in each LightGBM model.
 
 ## Winner vs predicted score
 
-The predicted score and the win probability pick different winners outside the 45-55%
-toss-up band on {100 * disagree:.2f}% of plays (game-weighted;
-{int(df["score_disagrees"].sum()):,} plays). The app shows the probability's winner and logs a
-warning in that case. {100 * toss:.1f}% of plays show "Toss-up".
+Outside the 45-55% toss-up band, the displayed predicted score does not show the probability's
+winner ahead on {100 * disagree:.2f}% of plays (game-weighted). Of those
+{int(df["score_disagrees"].sum()):,} plays, {n_flip:,} show the other team ahead and {n_tie:,}
+show a tie after rounding. The app shows the probability's winner and logs a warning in both
+cases. {100 * toss:.1f}% of plays show "Toss-up".
 
 ## 10 worst misses
 
