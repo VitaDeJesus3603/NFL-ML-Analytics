@@ -15,17 +15,17 @@
 <text x="36.0" y="108.0" text-anchor="end">80</text>
 <text x="360.0" y="374.0" text-anchor="middle">100</text>
 <text x="36.0" y="44.0" text-anchor="end">100</text>
-<polyline points="54.2,331.8 98.7,291.5 121.7,268.5 150.7,254.5 179.6,232.8 219.0,196.0 254.7,164.2 283.8,132.7 309.4,94.2 347.3,48.6" fill="none" stroke="#1f77b4" stroke-width="2"/>
-<circle cx="54.2" cy="331.8" r="3" fill="#1f77b4"/>
-<circle cx="98.7" cy="291.5" r="3" fill="#1f77b4"/>
-<circle cx="121.7" cy="268.5" r="3" fill="#1f77b4"/>
-<circle cx="150.7" cy="254.5" r="3" fill="#1f77b4"/>
-<circle cx="179.6" cy="232.8" r="3" fill="#1f77b4"/>
-<circle cx="219.0" cy="196.0" r="3" fill="#1f77b4"/>
-<circle cx="254.7" cy="164.2" r="3" fill="#1f77b4"/>
-<circle cx="283.8" cy="132.7" r="3" fill="#1f77b4"/>
-<circle cx="309.4" cy="94.2" r="3" fill="#1f77b4"/>
-<circle cx="347.3" cy="48.6" r="3" fill="#1f77b4"/>
+<polyline points="53.8,332.2 91.2,304.7 117.6,270.9 150.8,252.3 182.5,234.7 219.8,193.0 259.0,159.7 285.1,133.1 309.7,93.5 347.7,48.8" fill="none" stroke="#1f77b4" stroke-width="2"/>
+<circle cx="53.8" cy="332.2" r="3" fill="#1f77b4"/>
+<circle cx="91.2" cy="304.7" r="3" fill="#1f77b4"/>
+<circle cx="117.6" cy="270.9" r="3" fill="#1f77b4"/>
+<circle cx="150.8" cy="252.3" r="3" fill="#1f77b4"/>
+<circle cx="182.5" cy="234.7" r="3" fill="#1f77b4"/>
+<circle cx="219.8" cy="193.0" r="3" fill="#1f77b4"/>
+<circle cx="259.0" cy="159.7" r="3" fill="#1f77b4"/>
+<circle cx="285.1" cy="133.1" r="3" fill="#1f77b4"/>
+<circle cx="309.7" cy="93.5" r="3" fill="#1f77b4"/>
+<circle cx="347.7" cy="48.8" r="3" fill="#1f77b4"/>
 <text x="48" y="40" fill="#1f77b4">v1</text>
 <polyline points="48.0,323.2 88.4,275.5 118.6,256.5 152.3,267.2 181.8,229.7 217.5,197.3 249.0,165.5 279.8,132.0 311.8,93.2 352.1,56.4" fill="none" stroke="#ff7f0e" stroke-width="2"/>
 <circle cx="48.0" cy="323.2" r="3" fill="#ff7f0e"/>
