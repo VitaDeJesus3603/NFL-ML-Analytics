@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 from typing import Annotated
 
 import polars as pl
 import typer
+from lightgbm.basic import LightGBMError
 
 from nflpred import baseline, data, report
 from nflpred import model as model_lib
 from nflpred.evaluate import Metrics, eval_frame, evaluate, markdown_table, weighted_metrics
-from nflpred.predict import predict_frame
+from nflpred.predict import predict, predict_baseline, predict_frame
+from nflpred.sources import ReplaySource
+from nflpred.sources.replay import format_replay_line, run_replay
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
@@ -113,6 +117,43 @@ def evaluate_cmd(
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from exc
     typer.echo(markdown_table(results))
+
+
+@app.command()
+def replay(
+    game_id: str,
+    speed: Annotated[
+        float, typer.Option(help="Game seconds per real second. 0 skips delays.")
+    ] = 60,
+    quarter: Annotated[int, typer.Option(help="Quarter to start from.")] = 1,
+    model: Annotated[str, typer.Option(help="Model to replay: baseline or v1.")] = "v1",
+    data_dir: DataDir = data.DATA_DIR,
+    model_dir: Annotated[Path, typer.Option(help="Saved v1 model.")] = model_lib.MODEL_DIR,
+) -> None:
+    """Replay a cached game, printing the pre-play score and prediction."""
+    try:
+        season, separator, matchup = game_id.partition("_")
+        if not separator or not matchup or len(season) != 4 or not season.isdecimal():
+            raise ValueError(f"Invalid game ID {game_id!r}; expected an ID like 2025_01_ARI_NO.")
+        if model not in MODELS:
+            raise ValueError(f"Unknown model {model!r}. Choose from: {', '.join(MODELS)}.")
+        source = ReplaySource(
+            data.load_pbp(int(season), data_dir),
+            data.load_schedules(data_dir),
+            game_id,
+            speed=speed,
+            start_quarter=quarter,
+        )
+        predictor = (
+            partial(predict, model=model_lib.V1Model.load(model_dir))
+            if model == "v1"
+            else predict_baseline
+        )
+        for update, prediction in run_replay(source, predictor):
+            typer.echo(format_replay_line(update, prediction))
+    except (FileNotFoundError, ValueError, LightGBMError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1) from exc
 
 
 def main() -> None:

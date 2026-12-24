@@ -9,6 +9,7 @@ from functools import cache
 import polars as pl
 from pydantic import BaseModel
 
+from nflpred import baseline
 from nflpred.features import states_to_frame
 from nflpred.model import MODEL_DIR, V1Model
 from nflpred.state import GameState
@@ -104,6 +105,27 @@ def predict(state: GameState, model: V1Model | None = None) -> Prediction:
     if state.quarter > 4:
         raise ValueError("Overtime: not modeled")
     row = predict_frame(model or load_model(), states_to_frame([state])).row(0, named=True)
+    return _prediction_from_row(state, row)
+
+
+def predict_baseline(state: GameState) -> Prediction:
+    """Apply the common display rules to the clock-decay baseline from one state."""
+    if state.quarter > 4:
+        raise ValueError("Overtime: not modeled")
+    states = states_to_frame([state])
+    raw = baseline.predict_frame(states).select(
+        rem_margin=pl.col("pred_margin") - state.home_margin,
+        rem_total=pl.col("pred_total") - state.score_total,
+        home_win_p=pl.col("home_win_p"),
+        margin_q10=pl.lit(math.nan),
+        margin_q90=pl.lit(math.nan),
+        total_q10=pl.lit(math.nan),
+        total_q90=pl.lit(math.nan),
+    )
+    return _prediction_from_row(state, apply_output_rules(states, raw).row(0, named=True))
+
+
+def _prediction_from_row(state: GameState, row: dict) -> Prediction:
     pred = Prediction(
         home_score=row["pred_home"],
         away_score=row["pred_away"],
