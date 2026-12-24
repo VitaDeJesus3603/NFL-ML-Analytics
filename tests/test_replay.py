@@ -147,6 +147,25 @@ def test_full_game_and_prediction_carry(pbp, schedules, game_id, last_quarter):
             last_prediction = prediction
 
 
+@pytest.mark.parametrize(
+    ("play_id", "expected_final"), [(3134, "BAL 16 - KC 26"), (3354, "BAL 21 - KC 26")]
+)
+def test_carried_prediction_display_respects_current_scores(
+    pbp, schedules, play_id, expected_final
+):
+    source = ReplaySource(pbp, schedules, REGULATION)
+    update, prediction = next(
+        (update, prediction)
+        for update, prediction in run_replay(source, predict_baseline)
+        if update.play_id == play_id
+    )
+    assert update.state is None
+    assert prediction is not None
+    pred_home, pred_away = prediction.display_scores
+    assert pred_home < update.home_score or pred_away < update.away_score
+    assert f" | Final: {expected_final} | " in format_replay_line(update, prediction)
+
+
 def test_speed_and_quarter_jump(pbp, schedules):
     sleeps = []
     game = pbp.filter(pl.col("game_id") == REGULATION).sort("play_id")

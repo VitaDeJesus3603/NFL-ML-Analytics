@@ -127,6 +127,8 @@ def format_replay_line(update: GameUpdate, prediction: Prediction | None) -> str
     if prediction is None:
         return f"{clock} | {score} | -"
     pred_home, pred_away = prediction.display_scores
+    pred_home = max(pred_home, update.home_score)
+    pred_away = max(pred_away, update.away_score)
     return (
         f"{clock} | {score} | Final: {away} {pred_away} - {home} {pred_home}"
         f" | Winner: {prediction.winner} | Win probability: {home} {prediction.home_win_p:.1%}"
