@@ -96,6 +96,13 @@ def test_dashboard_baseline_and_overtime(cache, monkeypatch):
     assert page.selectbox[1].value == "baseline"
     assert not page.success
     page.selectbox[0].select_index(2).run()
+    page.session_state.playing = True
+    next(button for button in page.button if button.label == "Q1").click().run()
+    assert page.session_state.index == 0
+    page.session_state.started -= 3
+    page.run()
+    assert page.session_state.index > 1
+    page.session_state.playing = False
     next(button for button in page.button if button.label == "OT").click().run()
     assert not page.exception
     assert page.info[0].value == "Overtime: not modeled"

@@ -192,18 +192,22 @@ def _show_replay(steps: list[Step], result: tuple[int, int] | None) -> None:
     quarters = [1, 2, 3, 4]
     if any(update.overtime for update, _ in steps):
         quarters.append(5)
+    jumped = False
     for quarter, column in zip(quarters, st.columns(len(quarters)), strict=True):
         target = jump_to_quarter(steps, quarter)
         if column.button("OT" if quarter == 5 else f"Q{quarter}", disabled=target is None):
             state.index = target
             state.started = time.monotonic()
+            jumped = True
 
-    if state.playing and state.index < last_index:
+    if state.playing and not jumped:
         now = time.monotonic()
-        delay = _delay(steps[state.index][0], steps[state.index + 1][0], speed)
-        if now - state.started >= delay:
+        while state.index < last_index:
+            delay = _delay(steps[state.index][0], steps[state.index + 1][0], speed)
+            if now - state.started < delay:
+                break
             state.index += 1
-            state.started = now
+            state.started += delay
     if state.playing and state.index == last_index:
         state.playing = False
         st.rerun()
