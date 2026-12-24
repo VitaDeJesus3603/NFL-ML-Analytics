@@ -5,10 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Annotated
 
+import polars as pl
 import typer
 
-from nflpred import data
-from nflpred.evaluate import MODELS, evaluate, markdown_table
+from nflpred import baseline, data, report
+from nflpred import model as model_lib
+from nflpred.evaluate import Metrics, eval_frame, evaluate, markdown_table, weighted_metrics
+from nflpred.predict import predict_frame
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
@@ -36,13 +39,57 @@ def download(
         typer.echo(f"wrote {path}")
 
 
+MODELS = ("baseline", "v1")
+REPORT_DIR = Path("reports")
+
+
+@app.command()
+def train(
+    data_dir: DataDir = data.DATA_DIR,
+    model_dir: Annotated[Path, typer.Option(help="Where to save the model.")] = model_lib.MODEL_DIR,
+    trials: Annotated[int, typer.Option(help="Tuning trials on 2024.")] = model_lib.MAX_TRIALS,
+) -> None:
+    """Tune on 2024, train v1 on 2010-2022, calibrate on 2023, and save it."""
+    try:
+        fitted = model_lib.train(data_dir, model_dir, trials)
+    except (data.DataNotCachedError, data.MissingColumnsError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    val = fitted.meta["validation"]
+    typer.echo(f"saved {model_dir}")
+    typer.echo(
+        f"2024 validation: margin MAE {val['margin_mae']:.2f}, total MAE {val['total_mae']:.2f}, "
+        f"team score MAE {val['team_score_mae']:.2f}, Brier {val['brier']:.4f}"
+    )
+
+
+def v1_report(season: int, data_dir: Path, model_dir: Path) -> Metrics:
+    fitted = model_lib.V1Model.load(model_dir)
+
+    def both(states: pl.DataFrame) -> pl.DataFrame:
+        base = baseline.predict_frame(states)
+        return predict_frame(fitted, states).hstack(base.select(pl.all().name.prefix("base_")))
+
+    pbp = data.load_pbp(season, data_dir)
+    df = report.report_frame(eval_frame(pbp, data.load_schedules(data_dir), both), pbp)
+    importance = {
+        name: model_lib.gain_share(fitted.boosters[name]) for name in ("margin", "total", "win")
+    }
+    REPORT_DIR.mkdir(exist_ok=True)
+    (REPORT_DIR / "v1.md").write_text(report.render(df, season, fitted.meta, importance))
+    (REPORT_DIR / "v1_calibration.svg").write_text(report.calibration_svg(df))
+    typer.echo(f"wrote {REPORT_DIR / 'v1.md'}")
+    return Metrics(rows=df.height, games=df["game_id"].n_unique(), **weighted_metrics(df))
+
+
 @app.command(name="evaluate")
 def evaluate_cmd(
-    model: Annotated[str, typer.Option(help="Model to evaluate.")] = "baseline",
+    model: Annotated[str, typer.Option(help="Model to evaluate: baseline or v1.")] = "baseline",
     season: Annotated[list[int] | None, typer.Option(help="Season(s) to evaluate.")] = None,
     data_dir: DataDir = data.DATA_DIR,
+    model_dir: Annotated[Path, typer.Option(help="Saved v1 model.")] = model_lib.MODEL_DIR,
 ) -> None:
-    """Print metrics for a model on one or more seasons."""
+    """Print metrics for a model. For v1 on the test season, also write reports/v1.md."""
     if model not in MODELS:
         typer.echo(f"Error: unknown model {model!r}. Choose from: {', '.join(MODELS)}", err=True)
         raise typer.Exit(1)
@@ -51,10 +98,18 @@ def evaluate_cmd(
         raise typer.Exit(1)
     try:
         schedules = data.load_schedules(data_dir)
-        results = {
-            s: evaluate(data.load_pbp(s, data_dir), schedules, MODELS[model]) for s in season
-        }
-    except (data.DataNotCachedError, data.MissingColumnsError) as exc:
+        results = {}
+        for s in season:
+            if model == "v1" and s in model_lib.SPLITS["test"]:
+                results[s] = v1_report(s, data_dir, model_dir)
+            elif model == "v1":
+                fitted = model_lib.V1Model.load(model_dir)
+                results[s] = evaluate(
+                    data.load_pbp(s, data_dir), schedules, lambda st, m=fitted: predict_frame(m, st)
+                )
+            else:
+                results[s] = evaluate(data.load_pbp(s, data_dir), schedules, baseline.predict_frame)
+    except (data.DataNotCachedError, data.MissingColumnsError, FileNotFoundError) as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(1) from exc
     typer.echo(markdown_table(results))

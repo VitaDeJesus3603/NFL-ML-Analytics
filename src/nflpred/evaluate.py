@@ -7,8 +7,7 @@ from collections.abc import Callable
 import polars as pl
 from pydantic import BaseModel
 
-from nflpred import baseline
-from nflpred.state import game_states
+from nflpred.state import state_frame
 
 
 class Metrics(BaseModel):
@@ -59,42 +58,29 @@ def weighted_metrics(df: pl.DataFrame) -> dict[str, float]:
     return out.row(0, named=True)
 
 
-Predictor = Callable[..., baseline.BaselinePrediction]
+FramePredictor = Callable[[pl.DataFrame], pl.DataFrame]
+"""Maps a frame of GameState rows to pred_margin, pred_total, home_win_p (same row order)."""
 
 
-def evaluate(pbp: pl.DataFrame, schedules: pl.DataFrame, predictor: Predictor) -> Metrics:
-    """Evaluate a predictor on every pre-snap state whose play also has nflverse `home_wp`."""
+def eval_frame(
+    pbp: pl.DataFrame, schedules: pl.DataFrame, predictor: FramePredictor
+) -> pl.DataFrame:
+    """States whose play has nflverse `home_wp`, with predictions, final scores, and benchmarks."""
     scored = pbp.filter(pl.col("home_wp").is_not_null())
-    states = game_states(scored, schedules)
-    preds = [predictor(s) for s in states]
-    df = (
-        pl.DataFrame(
-            {
-                "game_id": [s.game_id for s in states],
-                "play_id": [s.play_id for s in states],
-                "pred_margin": [p.final_margin for p in preds],
-                "pred_total": [p.final_total for p in preds],
-                "home_win_p": [p.home_win_p for p in preds],
-            },
-            schema={
-                "game_id": pl.String,
-                "play_id": pl.Int64,
-                "pred_margin": pl.Float64,
-                "pred_total": pl.Float64,
-                "home_win_p": pl.Float64,
-            },
-        )
-        .join(labels(pbp), on="game_id", how="left")
-        .join(
-            scored.select("game_id", pl.col("play_id").cast(pl.Int64), "home_wp", "vegas_home_wp"),
-            on=["game_id", "play_id"],
-            how="left",
-        )
+    states = state_frame(scored, schedules)
+    benchmarks = scored.select(
+        "game_id", pl.col("play_id").cast(pl.Int64), "home_wp", "vegas_home_wp"
     )
+    return (
+        states.hstack(predictor(states))
+        .join(labels(pbp), on="game_id", how="left", maintain_order="left")
+        .join(benchmarks, on=["game_id", "play_id"], how="left", maintain_order="left")
+    )
+
+
+def evaluate(pbp: pl.DataFrame, schedules: pl.DataFrame, predictor: FramePredictor) -> Metrics:
+    df = eval_frame(pbp, schedules, predictor)
     return Metrics(rows=df.height, games=df["game_id"].n_unique(), **weighted_metrics(df))
-
-
-MODELS: dict[str, Predictor] = {"baseline": baseline.predict}
 
 
 def markdown_table(results: dict[int, Metrics]) -> str:

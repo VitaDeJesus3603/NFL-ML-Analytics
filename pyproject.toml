@@ -5,9 +5,12 @@ description = "NFL live score predictor"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "lightgbm>=4.7.0",
     "nflreadpy==0.2.0",
+    "numpy>=2.5.5",
     "polars>=2.2.0",
     "pydantic>=2.14.4",
+    "scikit-learn>=1.10.0",
     "typer>=0.29.5",
 ]
 
