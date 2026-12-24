@@ -1,7 +1,7 @@
 import polars as pl
 import pytest
 
-from nflpred.baseline import predict
+from nflpred.baseline import predict_frame
 from nflpred.evaluate import evaluate, weighted_metrics
 
 
@@ -27,7 +27,7 @@ def test_games_weighted_equally():
 
 
 def test_evaluate_fixture(pbp, schedules):
-    m = evaluate(pbp, schedules, predict)
+    m = evaluate(pbp, schedules, predict_frame)
     assert m.games == 3
     assert (
         m.rows
