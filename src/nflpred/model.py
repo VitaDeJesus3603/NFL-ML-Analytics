@@ -42,9 +42,8 @@ SEARCH_SPACE: dict[str, list[Any]] = {
 
 
 def add_targets(states: pl.DataFrame, game_labels: pl.DataFrame) -> pl.DataFrame:
-    """Attach targets and per-row weights. Weights sum to the same total for every game."""
+    """Attach targets and per-row weights of 1 / rows in game, so every game sums to 1."""
     final_margin = pl.col("final_home") - pl.col("final_away")
-    rows_per_game = pl.len() / pl.col("game_id").n_unique()
     return states.join(game_labels, on="game_id", how="left", maintain_order="left").with_columns(
         remaining_margin=final_margin - (pl.col("home_score") - pl.col("away_score")),
         remaining_total=pl.col("final_home")
@@ -55,7 +54,7 @@ def add_targets(states: pl.DataFrame, game_labels: pl.DataFrame) -> pl.DataFrame
         .when(final_margin < 0)
         .then(0.0)
         .otherwise(0.5),
-        weight=rows_per_game / pl.len().over("game_id"),
+        weight=1 / pl.len().over("game_id"),
     )
 
 
@@ -85,10 +84,13 @@ def lgb_params(config: dict[str, Any], objective: str, **extra: Any) -> dict[str
 def fit_booster(
     df: pl.DataFrame, target: str, config: dict[str, Any], objective: str, **extra: Any
 ) -> lgb.Booster:
+    """Weights are rescaled to mean 1 (same ratio for every row) to keep LightGBM's
+    hessian-based leaf limits on their usual scale."""
+    weight = df["weight"].to_numpy()
     dataset = lgb.Dataset(
         feature_frame(df).to_numpy(),
         label=df[target].to_numpy(),
-        weight=df["weight"].to_numpy(),
+        weight=weight / weight.mean(),
         feature_name=list(FEATURES),
     )
     params = lgb_params(config, objective, **extra)

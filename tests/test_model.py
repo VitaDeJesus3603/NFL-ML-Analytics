@@ -83,7 +83,9 @@ def frames(pbp, schedules):
 def test_weights_count_each_game_equally(pbp, schedules):
     train, _ = frames(pbp, schedules)
     per_game = train.group_by("game_id").agg(pl.col("weight").sum())["weight"]
-    assert per_game.max() == pytest.approx(per_game.min())
+    assert per_game.to_list() == pytest.approx([1.0] * len(per_game))
+    rows = train.group_by("game_id").agg(pl.len(), pl.col("weight").first())
+    assert (rows["weight"] * rows["len"]).to_list() == pytest.approx([1.0] * rows.height)
 
 
 def test_training_twice_gives_same_metrics(pbp, schedules, tmp_path):
